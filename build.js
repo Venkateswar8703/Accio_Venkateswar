@@ -4,6 +4,7 @@ for (const name of [
   'index.html',
   'style.css',
   'app.js',
+  'review.js',
   'rules.js',
   'assess.js',
   'extract.js',

@@ -11,15 +11,18 @@
       <b><i>✳</i> Starr Health</b><span>Claims Copilot</span
       ><small>● &nbsp; Local processing</small>
     </header>
+    <dialog id="zoom">
+      <form method="dialog"><button>Close</button></form>
+      <div id="large"></div>
+    </dialog>
     <main>
       <div class="bar">
         <div>
           <h1>Claims desk</h1>
-          <p>
-            Review evidence and record a recommendation. No payment is issued.
-          </p>
+          <p>Compare the bill with policy coverage, then record your review.</p>
         </div>
         <div class="buttons">
+          <button id="demo">Try sample OCR</button>
           <label class="button secondary"
             >Open claims pack<input
               hidden
@@ -51,6 +54,7 @@
             placeholder="Find claim or policy…"
           />
           <div id="list"></div>
+          <button class="secondary" id="restore">Reset sample</button>
           <p>
             Select the extracted pack folder or add a single claim’s PDFs and
             photos. Files stay on this device.
@@ -67,9 +71,12 @@
           <div id="evidence" hidden>
             <select id="file" aria-label="Source document"></select>
             <div id="preview"></div>
-            <button id="scan">Extract documents</button>
+            <div class="bar">
+              <button class="secondary" id="expand">Enlarge</button>
+              <button id="scan">Extract documents</button>
+            </div>
             <details>
-              <summary>OCR text</summary>
+              <summary>Text from this document</summary>
               <pre id="text"></pre>
             </details>
           </div>
@@ -165,6 +172,7 @@
             Explain clauses on device
           </button>
           <p id="explanation" aria-live="polite"></p>
+          <button id="print" class="secondary">Print assessment</button>
           <h3>Officer review</h3>
           <label
             >Recommendation<select id="choice">
@@ -201,6 +209,7 @@
     <script src="extract.js"></script>
     <script src="tesseract.min.js"></script>
     <script src="scan.js"></script>
+    <script src="review.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

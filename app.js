@@ -72,6 +72,32 @@ const queue = [
     },
   },
 ]
+queue.push(
+  {
+    id: 'DEMO-04',
+    label: 'Waiting period',
+    data: { ...base, start: '2026-06-01' },
+  },
+  {
+    id: 'DEMO-05',
+    label: 'Full coverage',
+    data: {
+      ...base,
+      age: 39,
+      eyes: 0,
+      summary: 'Day care for dialysis',
+      diagnosis: 'Dialysis',
+      hospital: 'Lakeview',
+      network: true,
+      items: [
+        { name: 'Diagnostics', amount: 6000 },
+        { name: 'Pharmacy', amount: 4000 },
+      ],
+      bill: 10000,
+    },
+  },
+)
+const originals = new Map(queue.map((c) => [c.id, structuredClone(c.data)]))
 let current, result, previewURL
 const logKey = 'starr-reviews-v1'
 let audit = JSON.parse(localStorage.getItem(logKey) || '[]')
@@ -92,6 +118,8 @@ function historyView() {
   )
 }
 function list() {
+  const scroll = $('list').scrollTop
+  const left = $('list').scrollLeft
   const query = $('search').value.toLowerCase()
   $('count').textContent = queue.length + ' claims'
   $('list').replaceChildren()
@@ -100,9 +128,24 @@ function list() {
   )) {
     const b = element('button', c.label, c === current ? 'active' : '')
     b.append(element('small', c.id + ' · ' + (c.status || 'Sample')))
+    if (!c.busy && c.data.items?.length) {
+      try {
+        const estimate = assess(c.data)
+        const badge = element(
+          'span',
+          estimate.decision + ' · ' + money(estimate.paid),
+          'state ' + estimate.decision,
+        )
+        b.append(badge)
+      } catch {
+        b.append(element('span', 'Check fields', 'state query'))
+      }
+    }
     b.onclick = () => select(c)
     $('list').append(b)
   }
+  $('list').scrollTop = scroll
+  $('list').scrollLeft = left
 }
 function line(item) {
   const row = element('div', '', 'row')
@@ -130,6 +173,8 @@ function line(item) {
 function preview() {
   if (previewURL) URL.revokeObjectURL(previewURL)
   $('preview').replaceChildren()
+  $('text').textContent =
+    current.sources?.[$('file').selectedIndex] || 'No text extracted yet.'
   const file = current.docs?.[$('file').selectedIndex]
   if (!file) return
   const v = document.createElement(/\.pdf$/i.test(file.name) ? 'iframe' : 'img')
@@ -139,6 +184,8 @@ function preview() {
 }
 function select(c) {
   current = c
+  $('restore').hidden = !originals.has(c.id)
+  if (!running) notify('')
   $('core').hidden = !c.policy
   $('key').value = ''
   form.inert = !!c.busy
@@ -148,7 +195,7 @@ function select(c) {
   $('title').textContent = c.label
   $('evidence').hidden = !c.docs
   $('file').replaceChildren(...(c.docs || []).map((f) => new Option(f.name)))
-  $('text').textContent = c.pages?.join('\n————\n') || 'No text extracted yet.'
+
   $('scan').disabled = !!c.busy
   preview()
   form.reset()
@@ -161,7 +208,6 @@ function select(c) {
   for (const item of c.data.items || []) line(item)
   $('note').value = c.note || ''
   $('choice').value = c.choice || 'Accept assessment'
-  list()
   render()
   historyView()
 }
@@ -185,6 +231,8 @@ function render() {
     amount: row.children[1].valueAsNumber,
   }))
   current.data = c
+  list()
+  $('print').disabled = true
   const out = $('result')
   out.replaceChildren()
   result = null
@@ -208,19 +256,8 @@ function render() {
       out.append(element('div', msg, 'warn'))
     if (r.decision === 'approve' && r.paid < r.total)
       out.append(element('p', 'Provisional label · at least 98% payable.'))
-    for (const [k, n] of [
-      ['Line total', r.total],
-      ['Non-payables', -r.excluded],
-      ['Room & linked fees', -r.room],
-      ['Cataract excess', -r.limit],
-      ['Within cover', r.covered],
-      ['Co-pay (' + r.rate + '%)', -Math.round((r.covered * r.rate) / 100)],
-    ]) {
-      const row = element('div', k, 'row')
-      row.append(element('b', money(n)))
-      out.append(row)
-    }
-    out.append(element('h3', 'Decision basis'), element('p', r.reason))
+    out.append(breakdown(c, r), decisionBasis(r))
+    $('print').disabled = false
   } catch (err) {
     out.append(element('h2', 'Check claim'), element('p', err.message, 'warn'))
   }
@@ -237,6 +274,7 @@ form.oninput = (e) => {
 form.onsubmit = (e) => e.preventDefault()
 $('add').onclick = () => {
   line({})
+  render()
   render()
 }
 $('file').onchange = preview
@@ -313,9 +351,11 @@ async function enqueue(c) {
       job.status = 'Scanning'
       list()
       notify('Loading local OCR · ' + job.id)
-      job.pages = await scanFiles(job.docs, (msg) =>
+      const scan = await scanFiles(job.docs, (msg) =>
         notify(job.id + ' · ' + msg),
       )
+      job.pages = scan.results
+      job.sources = scan.sources
       const data = extract(job.pages, job.policy)
       data.network = networkFor(data.hospital)
       job.data = data
@@ -343,7 +383,8 @@ function addClaims(incoming) {
     return notify('That pack is already in this queue.')
   for (const c of incoming) {
     c.data = { days: 1, eyes: 0, items: [] }
-    c.label = c.policy || 'Uploaded claim'
+    c.label =
+      c.policy || (c.id === 'OCR-01' ? 'Sample scans' : 'Uploaded claim')
     c.status = 'Ready to scan'
   }
   queue.unshift(...incoming)
@@ -372,6 +413,37 @@ $('upload').onchange = (e) => {
   if (docs.length)
     addClaims([{ id: 'NEW-' + crypto.randomUUID().slice(0, 8), docs }])
 }
+$('demo').onclick = async () => {
+  const existing = queue.find((c) => c.id === 'OCR-01')
+  if (existing) {
+    select(existing)
+    return
+  }
+  $('demo').disabled = true
+  try {
+    addClaims([{ id: 'OCR-01', docs: await sampleFiles() }])
+  } finally {
+    $('demo').disabled = false
+  }
+}
+$('restore').onclick = () => {
+  const data = originals.get(current.id)
+  if (data) {
+    current.data = structuredClone(data)
+    current.note = ''
+    current.choice = ''
+    current.status = 'Sample'
+    select(current)
+  }
+}
+$('expand').onclick = () => {
+  const source = $('preview').firstElementChild
+  if (!source) return
+  $('large').replaceChildren(source.cloneNode())
+  $('zoom').showModal()
+}
+$('zoom').onclose = () => $('large').replaceChildren()
+$('print').onclick = () => window.print()
 select(queue[0])
 
 $('lookup').onclick = async () => {

@@ -4,6 +4,11 @@
 
 A review workspace for synthetic health claims. It calculates a recommendation and never issues a payment. No test login is required for the public demo.
 
+## Try it without the pack
+Select **Try sample OCR** to generate three synthetic images in memory. The real OCR worker reads a bill, discharge summary and member card. Check the source text per document. Expected arithmetic is ₹23,500 less ₹500 for gloves and ₹2,500 for room and nursing adjustments, leaving ₹20,500. OCR varies by device.
+
+Expand **2027 impact** to compare the same inputs under both versions. A legacy estimate with unresolved eligibility is marked for review. The comparison cannot override the active decision. **Print assessment** opens the browser print dialog. Use **Reset sample** to undo sample edits while retaining review history.
+
 ## Two-minute walkthrough
 1. Select **Cataract surgery**. The 2027 day-care exemption leaves ₹52,000 after non-payables. Clause 4.3 caps this at ₹40,000. Smart and out-of-network co-pay reduce payment to ₹30,000.
 2. Select **Senior stay**. With ₹50,000 eligible the combined 35% is capped at 30%, leaving ₹35,000. Change the hospital to Lakeview to remove the network charge.

@@ -1,5 +1,5 @@
 const calculate = typeof module === 'undefined' ? decide : require('./rules')
-function assess(c) {
+function assess(c, legacy = false) {
   const amount = (n, label) => {
     if (!Number.isSafeInteger(n) || n < 0 || n > 1e10)
       throw Error('Check ' + label)
@@ -62,14 +62,17 @@ function assess(c) {
     0,
   )
   if (c.repeat) warnings.push('Duplicate scan counted once (7.4)')
-  const r = calculate({
-    ...c,
-    bill: total,
-    excluded,
-    room,
-    limit: 0,
-    discharge: c.discharge < c.admission ? c.admission : c.discharge,
-  })
+  const r = calculate(
+    {
+      ...c,
+      bill: total,
+      excluded,
+      room,
+      limit: 0,
+      discharge: c.discharge < c.admission ? c.admission : c.discharge,
+    },
+    legacy,
+  )
   if (c.discharge < c.admission && c.admission >= '2027-01-01')
     throw Error('Resolve reversed dates before classifying day care')
   if (!c.start)
@@ -129,6 +132,7 @@ function assess(c) {
     excluded,
     flags,
     warnings,
+    denials,
     clauses,
     decision,
     payable_amount: paid,

@@ -10,7 +10,9 @@ async function scanFiles(files, progress) {
     })
   }
   const results = []
+  const sources = []
   for (const [i, file] of files.entries()) {
+    const start = results.length
     progress(i + 1 + ' / ' + files.length + ' · ' + file.name)
     if (/\.pdf$/i.test(file.name)) {
       const pdf = await import('./pdf.min.mjs')
@@ -39,6 +41,7 @@ async function scanFiles(files, progress) {
         await doc.destroy()
       }
     } else results.push((await worker.recognize(file)).data.text)
+    sources.push(results.slice(start).join('\n\n'))
   }
-  return results
+  return { results, sources }
 }

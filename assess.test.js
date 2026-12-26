@@ -79,3 +79,31 @@ test('SOAP reauthenticates once after expiration', async () => {
   assert.equal((await read('TEST01')).age, 56)
   assert.equal(n, 2)
 })
+
+test('legacy comparison cannot change an assessment or bypass policy dates via input', () => {
+  const c = { ...input, network: false, legacy: true }
+  const r = assess(c)
+  assert.equal(r.paid, 12750)
+  assert.equal(assess(c, true).paid, 15000)
+  assert.deepEqual(assess(c), r)
+})
+test('sample OCR extracts policy start and produces the reconciled amount', () => {
+  const extract = require('./extract')
+  const c = extract([
+    'Lakeview\nFINAL BILL\nRoom rent 12,000.00\nNursing charges 3,000.00\nPharmacy 8,000.00\nGloves 500.00\nTOTAL 23,500.00',
+    'DISCHARGE SUMMARY\nAge: 48 years\nAdmission: 2027-02-01\nDischarge: 2027-02-03\nDiagnosis: Pneumonia',
+    'Starr Smart Health\nSum insured: Rs 500,000\nFirst policy date: 2022-01-01',
+  ])
+  assert.equal(c.start, '2022-01-01')
+  const r = assess({ ...c, network: true })
+  assert.deepEqual(
+    [r.total, r.excluded, r.room, r.paid],
+    [23500, 500, 2500, 20500],
+  )
+  assert.deepEqual(r.warnings, [])
+})
+test('denials retain the reason and have no payable amount', () => {
+  const r = assess({ ...input, exclusion: true })
+  assert.equal(r.paid, 0)
+  assert.equal(r.denials.length, 1)
+})

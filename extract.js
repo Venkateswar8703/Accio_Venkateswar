@@ -68,6 +68,7 @@ function extract(pages, policy = '') {
     (dates(bill).length >= 3 &&
       dates(bill).slice(-2).join() !== [admission, discharge].join())
   return {
+    start: card.match(/first policy date:\s*(20\d\d-\d\d-\d\d)/i)?.[1],
     admission,
     discharge,
     age,
@@ -77,7 +78,7 @@ function extract(pages, policy = '') {
     bill: total,
     summary,
     diagnosis,
-    hospital: bill.split('\n')[0],
+    hospital: bill.split('\n')[0].trim(),
     days:
       Number(bill.match(/day\s*[×xX]\s*(\d+)/i)?.[1]) ||
       Math.max(1, (Date.parse(discharge) - Date.parse(admission)) / 86400000),
