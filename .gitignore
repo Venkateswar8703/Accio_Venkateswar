@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env*
+!.env.example
+*.zip
+*.pdf
+*.jpg
+claims/
+text/
+gold_set*.json
+claims_index.json
+.vercel/
+work/

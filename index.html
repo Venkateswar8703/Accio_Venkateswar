@@ -1,61 +1,206 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Starr Health · Claims review</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#183044;font:15px system-ui}header{background:#112e42;color:white;padding:19px 6%;display:flex;align-items:center;gap:14px}b{font-size:20px}header span{margin-left:auto;color:#9de4d2}main{width:min(1100px,92%);margin:38px auto}h1{letter-spacing:-1px;margin-bottom:8px}p,small{color:#556b79;line-height:1.55}button{cursor:pointer;background:white;border:1px solid #ccd8df;padding:11px 16px;border-radius:24px;margin:4px 5px 4px 0;color:inherit}button.active{background:#116b61;color:white;border-color:#116b61}article{display:grid;grid-template-columns:1.6fr 1fr;gap:22px;margin-top:20px;align-items:start}form,aside{background:white;border:1px solid #dde5ea;border-radius:16px;padding:26px}form{display:grid;grid-template-columns:1fr 1fr;gap:17px}h2,.wide{grid-column:1/-1;margin:0}h2{font-size:18px}label{font-size:13px;font-weight:550;min-width:0}input,select{width:100%;min-width:0;border:1px solid #cbd6de;border-radius:7px;padding:10px;background:white;color:inherit;font:15px system-ui;margin-top:6px}strong{display:block;font-size:36px;margin:5px 0 20px;color:#10695f}section{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid #edf0f3}aside p{background:#e5f6f1;color:#155b54;padding:15px;border-radius:9px} @media(max-width:760px){article{grid-template-columns:1fr}form{padding:16px}header{font-size:12px}}
-</style>
-<header><b>✳ Starr Health</b> Claims Copilot <span>Local demo</span></header>
-<main><h1>Claims review</h1><details style="background:white;padding:18px;border-radius:12px"><summary style="cursor:pointer">Claims pack · Local document viewer</summary>
-<p>Select the unzipped folder containing claims_index.json. Files stay in this browser. The calculator below uses separate sample data.</p>
-<input type="file" id="folder" webkitdirectory multiple><p id="status"></p>
-<div id="viewer" hidden><select aria-label="Claim" id="queue"></select><select aria-label="Document" id="pages"></select><div id="preview"></div></div></details>
-<script src="pack.js"></script><p>Choose a sample claim. Edit any field to recalculate the estimate.</p><nav></nav>
-<article><form>
-<h2>Admission & coverage</h2>
-<label>Admission<input name="admission" type="date" required></label>
-<label>Discharge<input name="discharge" type="date" required></label>
-<label>Plan<select name="plan"><option>Smart<option>Senior<option>Family Floater</select></label>
-<label>Age<input name="age" type="number" required></label>
-<label>Hospital<select name="hospital"><option>Lakeview<option>Hillcrest<option>Other</select></label>
-<label>Network status<select name="network"><option value="">Confirm status<option value="yes">In network<option value="no">Outside network</select></label>
-<label class="wide">Discharge summary<input name="summary"></label>
-<label class="wide">Cataract surgery (4.3)<select name="eyes"><option value="0">None · manual excess below<option value="1">One eye<option value="2">Both eyes</select></label><h2>Reviewed amounts · ₹</h2>
-<label>Total bill<input name="bill" type="number" required></label>
-<label>Non-payables (5.1)<input name="excluded" type="number" required></label>
-<label>Room & proportionate deduction<input name="room" type="number" required></label>
-<label>Sub-limit excess<input name="limit" type="number" required></label>
-</form><aside aria-live="polite"></aside></article>
-<p>For synthetic claims only. Check waiting periods and stay eligibility separately. Enter deductions already assessed by an officer. Changes reset when you switch samples.</p></main>
-<script src="rules.js"></script><script>
-const form=document.querySelector('form'), out=document.querySelector('aside')
-const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})
-function render(){
-  const c=Object.fromEntries(new FormData(form))
-    c.eyes=Number(c.eyes)
-  form.elements.limit.readOnly=!!c.eyes
-  if(!form.checkValidity()){out.textContent='Complete all required fields.';return}
-  for(const k of ['age','bill','excluded','room','limit']) c[k]=Number(c[k])
-  c.network=c.network?c.network==='yes':null
-  try{
-    const r=decide(c)
-    if(c.eyes)form.elements.limit.value=r.limit
-    out.innerHTML='<small>Estimated payout</small><strong>'+money(r.paid)+'</strong>'
-    for(const [label,n] of [['Billed',c.bill],['Non-payables',-c.excluded],['Room adjustment',-r.room],['Sub-limit excess',-r.limit],['Eligible amount',r.eligible],['Co-pay ('+r.rate+'%)',r.paid-r.eligible]])
-      out.innerHTML+='<section>'+label+'<span>'+money(n)+'</span></section>'
-    out.innerHTML+='<p>'+r.reason+'</p><small>Policy version follows the admission date.</small>'
-  }catch(error){out.textContent=error.message}
-}
-function hospital(){form.elements.network.value=({Lakeview:'yes',Hillcrest:'no'})[form.elements.hospital.value]||''}
-form.oninput=e=>{if(e.target.name==='eyes')form.elements.limit.value=0;if(e.target.name==='hospital')hospital();render()}
-form.onsubmit=e=>e.preventDefault()
-for(const [name,patch] of Object.entries({'01   Cataract':{},'02   Senior stay':{plan:'Senior',age:69,summary:'Inpatient care',discharge:'2027-01-05',room:0,limit:0,bill:53000},'03   Dialysis':{hospital:'Lakeview',admission:'2026-12-30',discharge:'2027-01-01',summary:'Dialysis',limit:0}})){
- const button=document.createElement('button')
- button.textContent=name
- button.onclick=()=>{
-   document.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===button))
-   for(const [key,value] of Object.entries({eyes:name==='01   Cataract'?1:0,plan:'Smart',age:61,hospital:'Hillcrest',admission:'2027-01-01',discharge:'2027-01-01',summary:'Day-care cataract surgery',bill:55000,excluded:3000,room:5000,limit:2000,...patch}))form.elements[key].value=value
-   hospital();render()
- }
- document.querySelector('nav').append(button)
-}
-document.querySelector('button').click()
-</script></html>
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Starr Health · Claims desk</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <b><i>✳</i> Starr Health</b><span>Claims Copilot</span
+      ><small>● &nbsp; Local processing</small>
+    </header>
+    <main>
+      <div class="bar">
+        <div>
+          <h1>Claims desk</h1>
+          <p>
+            Review evidence and record a recommendation. No payment is issued.
+          </p>
+        </div>
+        <div class="buttons">
+          <label class="button secondary"
+            >Open claims pack<input
+              hidden
+              type="file"
+              id="folder"
+              webkitdirectory
+              multiple
+          /></label>
+          <label class="button"
+            >＋ New claim<input
+              hidden
+              type="file"
+              id="upload"
+              accept=".jpg,.jpeg,.png,.pdf"
+              multiple
+          /></label>
+        </div>
+      </div>
+      <div id="notice" role="status"></div>
+      <div class="layout">
+        <nav>
+          <div class="bar">
+            <h2>Queue</h2>
+            <small id="count"></small>
+          </div>
+          <input
+            id="search"
+            aria-label="Search claims"
+            placeholder="Find claim or policy…"
+          />
+          <div id="list"></div>
+          <p>
+            Select the extracted pack folder or add a single claim’s PDFs and
+            photos. Files stay on this device.
+          </p>
+        </nav>
+        <section>
+          <div class="bar">
+            <div>
+              <small id="ref"></small>
+              <h2 id="title"></h2>
+            </div>
+            <span id="type"></span>
+          </div>
+          <div id="evidence" hidden>
+            <select id="file" aria-label="Source document"></select>
+            <div id="preview"></div>
+            <button id="scan">Extract documents</button>
+            <details>
+              <summary>OCR text</summary>
+              <pre id="text"></pre>
+            </details>
+          </div>
+          <details id="core" hidden>
+            <summary>Member lookup · optional</summary>
+            <p>
+              Requires a configured SOAP server. Sends the policy number to the
+              member service.
+            </p>
+            <input
+              type="password"
+              id="key"
+              placeholder="Officer key"
+              autocomplete="off"
+              aria-label="Officer key"
+            /><button id="lookup">Check coverage</button>
+          </details>
+          <form id="form">
+            <h3>Coverage</h3>
+            <label
+              >Plan<select name="plan">
+                <option value="">Select plan</option>
+                <option>Smart</option>
+                <option>Family Floater</option>
+                <option>Senior</option>
+              </select></label
+            >
+            <label
+              >Age at admission<input name="age" type="number" min="0" required
+            /></label>
+            <label
+              >Sum insured · ₹<input name="insured" type="number" required
+            /></label>
+            <label>First policy date<input name="start" type="date" /></label>
+            <label
+              >Admission<input name="admission" type="date" required
+            /></label>
+            <label
+              >Discharge<input name="discharge" type="date" required
+            /></label>
+            <label
+              >Hospital<input name="hospital" list="hospitals" /><datalist
+                id="hospitals"
+              >
+                <option>Lakeview</option>
+                <option>Hillcrest</option>
+              </datalist></label
+            >
+            <label
+              >Network<select name="network">
+                <option value="">Unknown</option>
+                <option value="true">In network</option>
+                <option value="false">Outside network</option>
+              </select></label
+            >
+            <label class="wide">Diagnosis<input name="diagnosis" /></label>
+            <label class="wide"
+              >Discharge summary<textarea name="summary" rows="2"></textarea>
+            </label>
+            <label
+              >Room days<input name="days" type="number" min="1" required
+            /></label>
+            <label
+              >Cataract surgery<select name="eyes">
+                <option value="0">None</option>
+                <option value="1">One eye</option>
+                <option value="2">Both eyes</option>
+              </select></label
+            >
+            <label><input type="checkbox" name="icu" /> ICU room</label
+            ><label><input type="checkbox" name="accident" /> Accident</label>
+            <label
+              ><input type="checkbox" name="duplicate" /> Conflicting
+              invoices</label
+            ><label
+              ><input type="checkbox" name="mismatch" /> Data mismatch</label
+            >
+            <label class="wide"
+              ><input type="checkbox" name="exclusion" /> Excluded treatment
+              confirmed (5.2)</label
+            >
+            <h3>Itemised bill</h3>
+            <div id="lines" class="wide"></div>
+            <button type="button" id="add" class="secondary">＋ Add line</button
+            ><label
+              >Invoice total · ₹<input name="bill" type="number" required
+            /></label>
+          </form>
+        </section>
+        <aside>
+          <div id="result" aria-live="polite"></div>
+          <button class="secondary" id="explain">
+            Explain clauses on device
+          </button>
+          <p id="explanation" aria-live="polite"></p>
+          <h3>Officer review</h3>
+          <label
+            >Recommendation<select id="choice">
+              <option>Accept assessment</option>
+              <option>Query</option>
+              <option>Approve</option>
+              <option>Partial</option>
+              <option>Reject</option>
+            </select></label
+          >
+          <label
+            >Review note<textarea
+              id="note"
+              rows="3"
+              placeholder="Record checks or explain an override"
+            ></textarea>
+          </label>
+          <button id="save">Record review</button>
+          <details>
+            <summary id="history">Review history</summary>
+            <div id="events"></div>
+            <button class="secondary" id="download">Export audit JSON</button>
+          </details>
+          <p>
+            Training workspace · Use synthetic claims only. Review history is
+            saved in this browser. Imported files and drafts reset on reload.
+          </p>
+        </aside>
+      </div>
+    </main>
+    <script src="rules.js"></script>
+    <script src="assess.js"></script>
+    <script src="pack.js"></script>
+    <script src="extract.js"></script>
+    <script src="tesseract.min.js"></script>
+    <script src="scan.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "starr-review",
+  "private": true,
+  "scripts": {
+    "test": "node --test *.test.js",
+    "build": "node build.js",
+    "eval": "node evaluate.js"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "pdfjs-dist": "4.10.38",
+    "soap": "1.15.0",
+    "tesseract.js": "6.0.1"
+  }
+}
