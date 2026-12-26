@@ -24,3 +24,5 @@ for(const legacy of [true,false]){
 }
 test('unknown network blocks estimate',()=>assert.throws(()=>decide({...claim,network:null}),/network/))
 test('invalid date',()=>assert.throws(()=>decide({...claim,admission:'2027-02-29'}),/dates/))
+for(const [plan,paid] of [['Family Floater',35000],['Senior',24000],['Smart',36000]])
+  test(plan+' cataract before co-pay',()=>assert.equal(decide({...claim,plan,age:65,eyes:1,limit:0}).paid,paid))

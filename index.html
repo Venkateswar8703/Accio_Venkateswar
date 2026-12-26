@@ -4,17 +4,21 @@
 *{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#183044;font:15px system-ui}header{background:#112e42;color:white;padding:19px 6%;display:flex;align-items:center;gap:14px}b{font-size:20px}header span{margin-left:auto;color:#9de4d2}main{width:min(1100px,92%);margin:38px auto}h1{letter-spacing:-1px;margin-bottom:8px}p,small{color:#556b79;line-height:1.55}button{cursor:pointer;background:white;border:1px solid #ccd8df;padding:11px 16px;border-radius:24px;margin:4px 5px 4px 0;color:inherit}button.active{background:#116b61;color:white;border-color:#116b61}article{display:grid;grid-template-columns:1.6fr 1fr;gap:22px;margin-top:20px;align-items:start}form,aside{background:white;border:1px solid #dde5ea;border-radius:16px;padding:26px}form{display:grid;grid-template-columns:1fr 1fr;gap:17px}h2,.wide{grid-column:1/-1;margin:0}h2{font-size:18px}label{font-size:13px;font-weight:550;min-width:0}input,select{width:100%;min-width:0;border:1px solid #cbd6de;border-radius:7px;padding:10px;background:white;color:inherit;font:15px system-ui;margin-top:6px}strong{display:block;font-size:36px;margin:5px 0 20px;color:#10695f}section{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid #edf0f3}aside p{background:#e5f6f1;color:#155b54;padding:15px;border-radius:9px} @media(max-width:760px){article{grid-template-columns:1fr}form{padding:16px}header{font-size:12px}}
 </style>
 <header><b>✳ Starr Health</b> Claims Copilot <span>Local demo</span></header>
-<main><h1>Claims review</h1><p>Choose a sample claim. Edit any field to recalculate the estimate.</p><nav></nav>
+<main><h1>Claims review</h1><details style="background:white;padding:18px;border-radius:12px"><summary style="cursor:pointer">Claims pack · Local document viewer</summary>
+<p>Select the unzipped folder containing claims_index.json. Files stay in this browser. The calculator below uses separate sample data.</p>
+<input type="file" id="folder" webkitdirectory multiple><p id="status"></p>
+<div id="viewer" hidden><select aria-label="Claim" id="queue"></select><select aria-label="Document" id="pages"></select><div id="preview"></div></div></details>
+<script src="pack.js"></script><p>Choose a sample claim. Edit any field to recalculate the estimate.</p><nav></nav>
 <article><form>
 <h2>Admission & coverage</h2>
 <label>Admission<input name="admission" type="date" required></label>
 <label>Discharge<input name="discharge" type="date" required></label>
-<label>Plan<select name="plan"><option>Smart<option>Senior</select></label>
+<label>Plan<select name="plan"><option>Smart<option>Senior<option>Family Floater</select></label>
 <label>Age<input name="age" type="number" required></label>
 <label>Hospital<select name="hospital"><option>Lakeview<option>Hillcrest<option>Other</select></label>
 <label>Network status<select name="network"><option value="">Confirm status<option value="yes">In network<option value="no">Outside network</select></label>
 <label class="wide">Discharge summary<input name="summary"></label>
-<h2>Reviewed amounts · ₹</h2>
+<label class="wide">Cataract surgery (4.3)<select name="eyes"><option value="0">None · manual excess below<option value="1">One eye<option value="2">Both eyes</select></label><h2>Reviewed amounts · ₹</h2>
 <label>Total bill<input name="bill" type="number" required></label>
 <label>Non-payables (5.1)<input name="excluded" type="number" required></label>
 <label>Room & proportionate deduction<input name="room" type="number" required></label>
@@ -26,26 +30,29 @@ const form=document.querySelector('form'), out=document.querySelector('aside')
 const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})
 function render(){
   const c=Object.fromEntries(new FormData(form))
+    c.eyes=Number(c.eyes)
+  form.elements.limit.readOnly=!!c.eyes
   if(!form.checkValidity()){out.textContent='Complete all required fields.';return}
   for(const k of ['age','bill','excluded','room','limit']) c[k]=Number(c[k])
   c.network=c.network?c.network==='yes':null
   try{
     const r=decide(c)
+    if(c.eyes)form.elements.limit.value=r.limit
     out.innerHTML='<small>Estimated payout</small><strong>'+money(r.paid)+'</strong>'
-    for(const [label,n] of [['Billed',c.bill],['Non-payables',-c.excluded],['Room adjustment',-r.room],['Sub-limit excess',-c.limit],['Eligible amount',r.eligible],['Co-pay ('+r.rate+'%)',r.paid-r.eligible]])
+    for(const [label,n] of [['Billed',c.bill],['Non-payables',-c.excluded],['Room adjustment',-r.room],['Sub-limit excess',-r.limit],['Eligible amount',r.eligible],['Co-pay ('+r.rate+'%)',r.paid-r.eligible]])
       out.innerHTML+='<section>'+label+'<span>'+money(n)+'</span></section>'
     out.innerHTML+='<p>'+r.reason+'</p><small>Policy version follows the admission date.</small>'
   }catch(error){out.textContent=error.message}
 }
 function hospital(){form.elements.network.value=({Lakeview:'yes',Hillcrest:'no'})[form.elements.hospital.value]||''}
-form.oninput=e=>{if(e.target.name==='hospital')hospital();render()}
+form.oninput=e=>{if(e.target.name==='eyes')form.elements.limit.value=0;if(e.target.name==='hospital')hospital();render()}
 form.onsubmit=e=>e.preventDefault()
 for(const [name,patch] of Object.entries({'01   Cataract':{},'02   Senior stay':{plan:'Senior',age:69,summary:'Inpatient care',discharge:'2027-01-05',room:0,limit:0,bill:53000},'03   Dialysis':{hospital:'Lakeview',admission:'2026-12-30',discharge:'2027-01-01',summary:'Dialysis',limit:0}})){
  const button=document.createElement('button')
  button.textContent=name
  button.onclick=()=>{
    document.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===button))
-   for(const [key,value] of Object.entries({plan:'Smart',age:61,hospital:'Hillcrest',admission:'2027-01-01',discharge:'2027-01-01',summary:'Day-care cataract surgery',bill:55000,excluded:3000,room:5000,limit:2000,...patch}))form.elements[key].value=value
+   for(const [key,value] of Object.entries({eyes:name==='01   Cataract'?1:0,plan:'Smart',age:61,hospital:'Hillcrest',admission:'2027-01-01',discharge:'2027-01-01',summary:'Day-care cataract surgery',bill:55000,excluded:3000,room:5000,limit:2000,...patch}))form.elements[key].value=value
    hospital();render()
  }
  document.querySelector('nav').append(button)
